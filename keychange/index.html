@@ -1,123 +1,133 @@
-<!DOCTYPE html>
+<!doctype html>
+<!-- Static rater page for the keychange M2-6 listening test: every rater judges all clips, one at a time,
+     answers only after the clip ends; answers stay in the browser and are downloaded as a CSV. -->
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>keychange listening examples</title>
-  <link rel="stylesheet" type="text/css" href="/css/main.css">
-  <style>
-    :root { --fg: #222; --muted: #6b7280; --bd: #e5e7eb; --pick: #eef2ff; --accent: #4f46e5; --ok: #047857; }
-    * { box-sizing: border-box; }
-    .container { max-width: 900px; padding: 0 16px; }
-    p, li { line-height: 1.55; }
-    .muted { color: var(--muted); font-size: .9rem; }
-    .item { border-top: 1px solid var(--bd); padding: .9rem 0; }
-    .head { display: flex; gap: .7rem; align-items: baseline; flex-wrap: wrap; margin-bottom: .4rem; }
-    .answer { font-size: 1.15rem; font-weight: 700; }
-    audio { width: 100%; max-width: 420px; height: 34px; }
-    button { padding: .35rem .7rem; border: 1px solid #c7cbd1; background: #fff; border-radius: 6px; cursor: pointer; font: inherit; }
-    button:hover { background: #f5f5f5; }
-    button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .pitches { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .3rem; margin: .5rem 0; max-width: 640px; }
-    .pitches button { padding: .45rem 0; font-weight: 600; font-size: .85rem; }
-    .pitches button.tonic { outline: 2px solid var(--ok); outline-offset: 1px; }
-    .cand { display: grid; grid-template-columns: 1.6rem minmax(0, 420px) 1fr; gap: .6rem; align-items: center; padding: .25rem 0; }
-    .cand.ref { background: #ecfdf5; }
-    .tag { font-size: .8rem; padding: .05rem .4rem; border-radius: 4px; border: 1px solid var(--bd); color: var(--muted); }
-    .tag.ref { border-color: var(--ok); color: var(--ok); font-weight: 600; }
-    .bar { position: sticky; top: 0; background: #fff; z-index: 2; display: flex; gap: .8rem; align-items: center; flex-wrap: wrap;
-           padding: .6rem 0; border-bottom: 1px solid var(--bd); }
-    .src { font-size: .82rem; color: var(--muted); }
-    @media (max-width: 640px) { .pitches { grid-template-columns: repeat(6, minmax(0, 1fr)); } .cand { grid-template-columns: 1.6rem 1fr; } }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>keychange listening test</title>
+<style>
+  :root { --fg: #1d2430; --muted: #5b6577; --bg: #f7f8fa; --card: #fff; --line: #d9dee6; --accent: #1f3a5f; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--fg); background: var(--bg); }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin: 16px 0; }
+  .muted { color: var(--muted); font-size: .92rem; }
+  button { font: inherit; padding: 10px 16px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  input[type=text] { font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; width: 12rem; }
+  .answers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 12px 0; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); }
+  label { display: flex; gap: 8px; align-items: center; }
+  footer { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
 </head>
 <body>
-<div class="container">
-  <h1>keychange: listening examples with answers</h1>
-  <p>Part of <b>keychange</b>, a study of changing the key of a single-instrument track whose source key and scale are unknown.
-  Each excerpt is shown with its correct key and scale. Please listen (headphones help) and send your comments directly:
-  does the stated tonic and scale match what you hear, and which key-changed take sounds right?<br>
-  <span class="muted">원본 키·스케일을 모르는 단일 악기 트랙의 키 변환 연구입니다. 구간마다 정답 키와 스케일을 적었습니다. 들어 보시고(헤드폰 권장) 적힌 으뜸음·스케일이 들리는 것과 맞는지, 키를 바꾼 버전 중 어느 것이 맞게 들리는지 의견을 직접 보내 주세요.</span></p>
+<main>
+  <h1>Listening test</h1>
+  <p id="instructions"></p>
 
-  <div class="bar">
-    <span class="muted">Drone volume</span><input id="vol" type="range" min="0" max="100" value="45">
-    <button id="droneoff">Drone off</button>
-    <span class="muted">Pitch buttons add a low held tone; the outlined one is the correct tonic.</span>
+  <div class="card" id="start">
+    <p>Enter the rater code you were given (letters, digits, - or _). Your answers are saved in this browser
+      under that code, so you can close the page and come back on the same browser to continue.</p>
+    <p><input type="text" id="rater" autocomplete="off" maxlength="32"> <button class="primary" id="go">Start</button></p>
+    <p class="muted" id="start-msg"></p>
   </div>
 
-  <h2>Part 1 — Excerpts and their key and scale</h2>
-  <p class="muted">Chord-Scale takes are all in Bb in the dataset; here each is moved to another key (WORLD transposition), and the answer
-  is given in the new key. The small line shows the rule-based estimator's pick (key and scale) and S-KEY's pick (a major or minor key). The system uses only S-KEY's tonic and lets the rule estimator choose the scale on it, ignoring S-KEY's major/minor; that state is shown as is, even when it disagrees with S-KEY's major/minor.
-  · Chord-Scale 원본은 모두 Bb 이라 다른 키로 옮겼고, 정답도 옮긴 키로 적었습니다. 작은 줄은 규칙 추정기가 고른 키·스케일과 S-KEY 가 고른 장조·단조 키입니다. 시스템은 S-KEY 의 으뜸음만 쓰고 그 위의 스케일은 장단조와 상관없이 규칙 추정기가 고릅니다. 그 결과를 그대로 적었습니다(S-KEY 의 장단조와 어긋나 보여도 실제 결과입니다).</p>
-  <div id="part1"></div>
+  <div class="card" id="card" hidden>
+    <p id="progress"></p>
+    <button class="primary" id="play">Play</button>
+    <div class="bar"><div id="elapsed"></div></div>
+    <div class="answers">
+      <button data-a="accept" disabled>Fits</button>
+      <button data-a="unsure" disabled>Unsure</button>
+      <button data-a="reject" disabled>Does not fit</button>
+    </div>
+    <label><input type="checkbox" id="quality"> <span>Audio quality is degraded (artefacts, distortion)</span></label>
+  </div>
 
-  <h2>Part 2 — Key change to a target key: five candidates</h2>
-  <p class="muted">The original take, the target key, and the scale the conversion should land on (rule B: keep the source scale when
-  major/minor stays; otherwise the target-quality scale with the fewest differing tones). Each candidate shows a key and scale that
-  produces it (rule estimator 3, S-KEY 2); the reference is marked.
-  · 원본, 목표키, 변환이 도달해야 할 스케일(규칙 B). 후보마다 그 결과를 내는 키·스케일과 출처를 적었고, 정답 출력에 표시했습니다.</p>
-  <div id="part2"></div>
+  <div class="card" id="done" hidden>
+    <p>All clips are finished. Thank you. Please download your answers and send the file to the researcher.</p>
+  </div>
 
-  <h3>Sources</h3>
-  <p class="src">Excerpts are cut from the Chord-Scale Dataset by emirdemirel
-  (<a href="https://freesound.org/people/emirdemirel/packs/24075/" target="_blank" rel="noopener">Freesound pack 24075</a>,
-  <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>); they are transposed or key-changed
-  by WORLD resynthesis. Loops from the Freesound Loop Dataset (FSL10K, Ramires et al., ISMIR 2020): <a href="https://freesound.org/s/165834/" target="_blank" rel="noopener">165834</a> by DiamondSoul (CC0); <a href="https://freesound.org/s/210835/" target="_blank" rel="noopener">210835</a> by arseniiv (CC0); <a href="https://freesound.org/s/269550/" target="_blank" rel="noopener">269550</a> by shitefromaheight (CC BY); <a href="https://freesound.org/s/138163/" target="_blank" rel="noopener">138163</a> by SouthernUK (CC0); <a href="https://freesound.org/s/454703/" target="_blank" rel="noopener">454703</a> by CarlosCarty (CC BY); <a href="https://freesound.org/s/479386/" target="_blank" rel="noopener">479386</a> by itsmochajones (CC BY); <a href="https://freesound.org/s/412844/" target="_blank" rel="noopener">412844</a> by GRD-music- (CC0); <a href="https://freesound.org/s/177813/" target="_blank" rel="noopener">177813</a> by Louderest (CC BY); <a href="https://freesound.org/s/413256/" target="_blank" rel="noopener">413256</a> by GRD-music- (CC0); <a href="https://freesound.org/s/412614/" target="_blank" rel="noopener">412614</a> by GRD-music- (CC BY); <a href="https://freesound.org/s/203977/" target="_blank" rel="noopener">203977</a> by Mattc90 (CC0); <a href="https://freesound.org/s/183900/" target="_blank" rel="noopener">183900</a> by bigfriendlyjiant (CC BY).
-  Check melodies are rendered with FluidSynth and the FluidR3 GM SoundFont.</p>
-</div>
+  <p id="dl-row" hidden><button id="download">Download answers (CSV)</button>
+    <span class="muted" id="dl-note"></span></p>
 
+  <footer class="muted">
+    <p>Part of <b>keychange</b>, a study of fitting a musical loop to an accompaniment.</p>
+    <p>Audio is derived (rendered, pitch-shifted, time-stretched and mixed) from
+      <a href="https://zenodo.org/records/4599666">Slakh2100</a> (Manilow et al., 2019, CC BY 4.0) and from
+      <a href="https://freesound.org/s/27146/">"pianoloop.wav"</a> by pryght one
+      (<a href="https://creativecommons.org/licenses/sampling+/1.0/">CC Sampling+ 1.0</a>), via the FSL10K dataset.</p>
+  </footer>
+</main>
 <script>
-const ITEMS = {"p1":[{"file":"assets/audio/e1_045.mp3","answer":"G minor","tonic":7,"note":"FSL10K lead loop (expert key; no scale label)","guess":"rule estimator: G Ionian aug5 \u00b7 S-KEY: G minor \u2192 system state: G Ionian aug5"},{"file":"assets/audio/e1_015.mp3","answer":"B Harmonic Minor","tonic":11,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: C# Locrian natural 6 \u00b7 S-KEY: F# minor \u2192 system state: F# Phrygian Dominant"},{"file":"assets/audio/e1_001.mp3","answer":"F# Aeolian (natural minor)","tonic":6,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: E Major Pentatonic \u00b7 S-KEY: C# minor \u2192 system state: C# Minor Pentatonic"},{"file":"assets/audio/e1_018.mp3","answer":"C Ionian (major)","tonic":0,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: C Ionian (major) \u00b7 S-KEY: C major \u2192 system state: C Ionian (major)"},{"file":"assets/audio/e1_016.mp3","answer":"G Harmonic Minor","tonic":7,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: G Harmonic Minor \u00b7 S-KEY: G minor \u2192 system state: G Harmonic Minor"},{"file":"assets/audio/e1_011.mp3","answer":"Ab Half Whole Diminished","tonic":8,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: F# Whole Half Diminished \u00b7 S-KEY: C# minor \u2192 system state: C# Phrygian Dominant"},{"file":"assets/audio/e1_009.mp3","answer":"E Dorian","tonic":4,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: E Dorian \u00b7 S-KEY: D major \u2192 system state: D Ionian (major)"},{"file":"assets/audio/e1_008.mp3","answer":"E Dorian","tonic":4,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: F# Phrygian \u00b7 S-KEY: B minor \u2192 system state: B Dorian"},{"file":"assets/audio/e1_043.mp3","answer":"E minor","tonic":4,"note":"FSL10K lead loop (expert key; no scale label)","guess":"rule estimator: C Lydian #2 \u00b7 S-KEY: B minor \u2192 system state: E Major Bebop"},{"file":"assets/audio/e1_055.mp3","answer":"Bb Ionian (major)","tonic":10,"note":"check melody (rendered)","guess":""},{"file":"assets/audio/e1_004.mp3","answer":"C Altered","tonic":0,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: C# Whole Half Diminished \u00b7 S-KEY: F minor \u2192 system state: F Phrygian Dominant"},{"file":"assets/audio/e1_038.mp3","answer":"C# Phrygian","tonic":1,"note":"Chord-Scale (human scale label), transposed \u00b7 repeat in another key","guess":"rule estimator: E Mixolydian \u00b7 S-KEY: F# minor \u2192 system state: F# Aeolian (natural minor)"},{"file":"assets/audio/e1_036.mp3","answer":"A Dorian","tonic":9,"note":"Chord-Scale (human scale label), transposed \u00b7 repeat in another key","guess":"rule estimator: A Dorian \u00b7 S-KEY: A minor \u2192 system state: A Dorian"},{"file":"assets/audio/e1_039.mp3","answer":"C Altered","tonic":0,"note":"Chord-Scale (human scale label), transposed \u00b7 repeat in another key","guess":"rule estimator: C# Whole Half Diminished \u00b7 S-KEY: F minor \u2192 system state: F Phrygian Dominant"},{"file":"assets/audio/e1_041.mp3","answer":"C minor","tonic":0,"note":"FSL10K lead loop (expert key; no scale label)","guess":"rule estimator: C Locrian natural 6 \u00b7 S-KEY: F minor \u2192 system state: F Phrygian Dominant"},{"file":"assets/audio/e1_050.mp3","answer":"Ab minor","tonic":8,"note":"FSL10K vocal loop (expert key; no scale label)","guess":"rule estimator: B Ionian (major) \u00b7 S-KEY: Ab minor \u2192 system state: Ab Aeolian (natural minor)"},{"file":"assets/audio/e1_026.mp3","answer":"A Lydian","tonic":9,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: A Lydian \u00b7 S-KEY: Ab minor \u2192 system state: Ab Phrygian"},{"file":"assets/audio/e1_052.mp3","answer":"F# Ionian (major)","tonic":6,"note":"check melody (rendered)","guess":""},{"file":"assets/audio/e1_032.mp3","answer":"F# Mixolydian","tonic":6,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: F# Mixolydian \u00b7 S-KEY: B major \u2192 system state: B Ionian (major)"},{"file":"assets/audio/e1_048.mp3","answer":"F# minor","tonic":6,"note":"FSL10K bass loop (expert key; no scale label)","guess":"rule estimator: C# Whole Tone \u00b7 S-KEY: F# minor \u2192 system state: F# Blues"},{"file":"assets/audio/e1_047.mp3","answer":"D minor","tonic":2,"note":"FSL10K bass loop (expert key; no scale label)","guess":"rule estimator: D Major Pentatonic \u00b7 S-KEY: D minor \u2192 system state: D Major Pentatonic"},{"file":"assets/audio/e1_021.mp3","answer":"F# Locrian","tonic":6,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: F# Locrian \u00b7 S-KEY: B minor \u2192 system state: B Phrygian"},{"file":"assets/audio/e1_034.mp3","answer":"Ab Phrygian","tonic":8,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: B Mixolydian \u00b7 S-KEY: C# minor \u2192 system state: C# Aeolian (natural minor)"},{"file":"assets/audio/e1_005.mp3","answer":"F# Altered","tonic":6,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: F# Altered \u00b7 S-KEY: E minor \u2192 system state: E Whole Tone"},{"file":"assets/audio/e1_010.mp3","answer":"F Half Whole Diminished","tonic":5,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: F Half Whole Diminished \u00b7 S-KEY: Bb minor \u2192 system state: Bb Phrygian Dominant"},{"file":"assets/audio/e1_019.mp3","answer":"F# Ionian (major)","tonic":6,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: B Lydian \u00b7 S-KEY: F# major \u2192 system state: F# Ionian (major)"},{"file":"assets/audio/e1_027.mp3","answer":"E Melodic Minor","tonic":4,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: E Harmonic Minor \u00b7 S-KEY: E minor \u2192 system state: E Harmonic Minor"},{"file":"assets/audio/e1_037.mp3","answer":"A Melodic Minor","tonic":9,"note":"Chord-Scale (human scale label), transposed \u00b7 repeat in another key","guess":"rule estimator: C Lydian Augmented \u00b7 S-KEY: A minor \u2192 system state: A Melodic Minor"},{"file":"assets/audio/e1_013.mp3","answer":"F# Half Whole Diminished","tonic":6,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: E Whole Half Diminished \u00b7 S-KEY: F minor \u2192 system state: F Mixolydian b6"},{"file":"assets/audio/e1_020.mp3","answer":"D Ionian (major)","tonic":2,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: D Ionian (major) \u00b7 S-KEY: D major \u2192 system state: D Ionian (major)"},{"file":"assets/audio/e1_028.mp3","answer":"C Melodic Minor","tonic":0,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: Eb Lydian Augmented \u00b7 S-KEY: C minor \u2192 system state: C Melodic Minor"},{"file":"assets/audio/e1_042.mp3","answer":"C major","tonic":0,"note":"FSL10K lead loop (expert key; no scale label)","guess":"rule estimator: C Ionian (major) \u00b7 S-KEY: C major \u2192 system state: C Ionian (major)"},{"file":"assets/audio/e1_054.mp3","answer":"F# Harmonic Minor","tonic":6,"note":"check melody (rendered)","guess":""},{"file":"assets/audio/e1_033.mp3","answer":"A Phrygian","tonic":9,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: A Phrygian \u00b7 S-KEY: D minor \u2192 system state: D Aeolian (natural minor)"},{"file":"assets/audio/e1_002.mp3","answer":"Ab Aeolian (natural minor)","tonic":8,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: Ab Aeolian (natural minor) \u00b7 S-KEY: Ab minor \u2192 system state: Ab Aeolian (natural minor)"},{"file":"assets/audio/e1_053.mp3","answer":"A Harmonic Minor","tonic":9,"note":"check melody (rendered)","guess":""},{"file":"assets/audio/e1_017.mp3","answer":"E Harmonic Minor","tonic":4,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: B Phrygian \u00b7 S-KEY: B minor \u2192 system state: B Phrygian"},{"file":"assets/audio/e1_030.mp3","answer":"B Mixolydian","tonic":11,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: B Mixolydian \u00b7 S-KEY: E major \u2192 system state: E Ionian (major)"},{"file":"assets/audio/e1_012.mp3","answer":"A Half Whole Diminished","tonic":9,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: A Altered \u00b7 S-KEY: Ab major \u2192 system state: Ab Ionian (major)"},{"file":"assets/audio/e1_031.mp3","answer":"C Mixolydian","tonic":0,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: D Aeolian (natural minor) \u00b7 S-KEY: D minor \u2192 system state: D Aeolian (natural minor)"},{"file":"assets/audio/e1_051.mp3","answer":"Ab minor","tonic":8,"note":"FSL10K vocal loop (expert key; no scale label)","guess":"rule estimator: A Phrygian \u00b7 S-KEY: Eb minor \u2192 system state: Eb Blues"},{"file":"assets/audio/e1_022.mp3","answer":"C Locrian","tonic":0,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: Ab Mixolydian \u00b7 S-KEY: Bb minor \u2192 system state: Bb Aeolian (natural minor)"},{"file":"assets/audio/e1_014.mp3","answer":"G Harmonic Minor","tonic":7,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: G Harmonic Minor \u00b7 S-KEY: G minor \u2192 system state: G Harmonic Minor"},{"file":"assets/audio/e1_003.mp3","answer":"Ab Altered","tonic":8,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: Ab Altered \u00b7 S-KEY: E minor \u2192 system state: E Mixolydian b6"},{"file":"assets/audio/e1_044.mp3","answer":"D minor","tonic":2,"note":"FSL10K lead loop (expert key; no scale label)","guess":"rule estimator: D Minor Pentatonic \u00b7 S-KEY: D minor \u2192 system state: D Minor Pentatonic"},{"file":"assets/audio/e1_035.mp3","answer":"E Phrygian","tonic":4,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: E Phrygian \u00b7 S-KEY: A minor \u2192 system state: A Aeolian (natural minor)"},{"file":"assets/audio/e1_023.mp3","answer":"A Locrian","tonic":9,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: A Locrian natural 2 \u00b7 S-KEY: G major \u2192 system state: G Mixolydian b6"},{"file":"assets/audio/e1_024.mp3","answer":"B Lydian","tonic":11,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: B Lydian \u00b7 S-KEY: Eb minor \u2192 system state: Eb Aeolian (natural minor)"},{"file":"assets/audio/e1_025.mp3","answer":"C# Lydian","tonic":1,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: G Locrian \u00b7 S-KEY: G minor \u2192 system state: G Locrian"},{"file":"assets/audio/e1_040.mp3","answer":"Bb minor","tonic":10,"note":"FSL10K lead loop (expert key; no scale label)","guess":"rule estimator: Ab Major Pentatonic \u00b7 S-KEY: Bb minor \u2192 system state: Bb Minor Pentatonic"},{"file":"assets/audio/e1_000.mp3","answer":"A Aeolian (natural minor)","tonic":9,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: A Phrygian \u00b7 S-KEY: A minor \u2192 system state: A Phrygian"},{"file":"assets/audio/e1_006.mp3","answer":"F Altered","tonic":5,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: A Lydian Augmented \u00b7 S-KEY: C# minor \u2192 system state: C# Mixolydian b6"},{"file":"assets/audio/e1_049.mp3","answer":"F minor","tonic":5,"note":"FSL10K bass loop (expert key; no scale label)","guess":"rule estimator: Ab Major Pentatonic \u00b7 S-KEY: F minor \u2192 system state: F Dorian"},{"file":"assets/audio/e1_046.mp3","answer":"B minor","tonic":11,"note":"FSL10K bass loop (expert key; no scale label)","guess":"rule estimator: E Minor Pentatonic \u00b7 S-KEY: E minor \u2192 system state: E Minor Pentatonic"},{"file":"assets/audio/e1_007.mp3","answer":"Eb Dorian","tonic":3,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: Eb Dorian \u00b7 S-KEY: Eb minor \u2192 system state: Eb Dorian"},{"file":"assets/audio/e1_029.mp3","answer":"B Melodic Minor","tonic":11,"note":"Chord-Scale (human scale label), transposed","guess":"rule estimator: B Harmonic Minor \u00b7 S-KEY: B minor \u2192 system state: B Harmonic Minor"}],"p2":[{"original":"assets/audio/e2_07_orig.mp3","source":"Bb Aeolian (natural minor)","target":"B major","intended":"B Mixolydian b6","flip":true,"has_ref":true,"candidates":[{"file":"assets/audio/e2_07_c0.mp3","label":"F# Major Pentatonic","from":"rule","ref":false},{"file":"assets/audio/e2_07_c1.mp3","label":"Eb Minor Pentatonic","from":"rule","ref":false},{"file":"assets/audio/e2_07_c2.mp3","label":"Bb Aeolian (natural minor)","from":"rule","ref":true},{"file":"assets/audio/e2_07_c3.mp3","label":"C# Ionian (major)","from":"skey","ref":false},{"file":"assets/audio/e2_07_c4.mp3","label":"Ab Mixolydian","from":"skey","ref":false}]},{"original":"assets/audio/e2_09_orig.mp3","source":"Bb Mixolydian","target":"B major","intended":"B Mixolydian","flip":false,"has_ref":true,"candidates":[{"file":"assets/audio/e2_09_c0.mp3","label":"D Whole Tone","from":"rule","ref":false},{"file":"assets/audio/e2_09_c1.mp3","label":"Bb Mixolydian","from":"rule","ref":true},{"file":"assets/audio/e2_09_c2.mp3","label":"F# Lydian Augmented","from":"rule","ref":false},{"file":"assets/audio/e2_09_c3.mp3","label":"Eb Ionian (major)","from":"skey","ref":false},{"file":"assets/audio/e2_09_c4.mp3","label":"F Dorian","from":"skey","ref":false}]},{"original":"assets/audio/e2_05_orig.mp3","source":"Bb Locrian","target":"F# major","intended":"F# Altered","flip":true,"has_ref":false,"candidates":[{"file":"assets/audio/e2_05_c0.mp3","label":"Ab Mixolydian b6","from":"rule","ref":false},{"file":"assets/audio/e2_05_c1.mp3","label":"C# Melodic Minor","from":"rule","ref":false},{"file":"assets/audio/e2_05_c2.mp3","label":"Bb Locrian natural 2","from":"rule","ref":false},{"file":"assets/audio/e2_05_c3.mp3","label":"F# Lydian Dominant","from":"skey","ref":false},{"file":"assets/audio/e2_05_c4.mp3","label":"Eb Dorian b2","from":"skey","ref":false}]},{"original":"assets/audio/e2_02_orig.mp3","source":"Bb Ionian (major)","target":"A major","intended":"A Ionian (major)","flip":false,"has_ref":false,"candidates":[{"file":"assets/audio/e2_02_c0.mp3","label":"F Mixolydian","from":"rule","ref":false},{"file":"assets/audio/e2_02_c1.mp3","label":"D Phrygian","from":"rule","ref":false},{"file":"assets/audio/e2_02_c2.mp3","label":"A Locrian","from":"rule","ref":false},{"file":"assets/audio/e2_02_c3.mp3","label":"C Dorian","from":"skey","ref":false},{"file":"assets/audio/e2_02_c4.mp3","label":"G Aeolian (natural minor)","from":"skey","ref":false}]},{"original":"assets/audio/e2_04_orig.mp3","source":"Bb Melodic Minor","target":"B minor","intended":"B Melodic Minor","flip":false,"has_ref":true,"candidates":[{"file":"assets/audio/e2_04_c0.mp3","label":"A Altered","from":"rule","ref":false},{"file":"assets/audio/e2_04_c1.mp3","label":"Bb Melodic Minor","from":"rule","ref":true},{"file":"assets/audio/e2_04_c2.mp3","label":"Eb Lydian Dominant","from":"rule","ref":false},{"file":"assets/audio/e2_04_c3.mp3","label":"Ab Ionian (major)","from":"skey","ref":false},{"file":"assets/audio/e2_04_c4.mp3","label":"F Mixolydian b6","from":"skey","ref":false}]},{"original":"assets/audio/e2_06_orig.mp3","source":"Bb Melodic Minor","target":"Ab major","intended":"Ab Ionian (major)","flip":true,"has_ref":true,"candidates":[{"file":"assets/audio/e2_06_c0.mp3","label":"Eb Lydian Dominant","from":"rule","ref":false},{"file":"assets/audio/e2_06_c1.mp3","label":"A Altered","from":"rule","ref":false},{"file":"assets/audio/e2_06_c2.mp3","label":"C Dorian b2","from":"rule","ref":false},{"file":"assets/audio/e2_06_c3.mp3","label":"Ab Ionian (major)","from":"skey","ref":false},{"file":"assets/audio/e2_06_c4.mp3","label":"Bb Melodic Minor","from":"skey","ref":true}]},{"original":"assets/audio/e2_11_orig.mp3","source":"Bb Altered","target":"B minor","intended":"B Locrian","flip":true,"has_ref":false,"candidates":[{"file":"assets/audio/e2_11_c0.mp3","label":"B Melodic Minor Bebop","from":"rule","ref":false},{"file":"assets/audio/e2_11_c1.mp3","label":"Ab Locrian natural 2","from":"rule","ref":false},{"file":"assets/audio/e2_11_c2.mp3","label":"D Lydian Augmented","from":"rule","ref":false},{"file":"assets/audio/e2_11_c3.mp3","label":"F# Mixolydian b6","from":"skey","ref":false},{"file":"assets/audio/e2_11_c4.mp3","label":"A Dominant Bebop","from":"skey","ref":false}]},{"original":"assets/audio/e2_08_orig.mp3","source":"Bb Melodic Minor","target":"E major","intended":"E Ionian (major)","flip":true,"has_ref":true,"candidates":[{"file":"assets/audio/e2_08_c0.mp3","label":"C# Lydian Augmented","from":"rule","ref":false},{"file":"assets/audio/e2_08_c1.mp3","label":"F Mixolydian b6","from":"rule","ref":false},{"file":"assets/audio/e2_08_c2.mp3","label":"A Altered","from":"rule","ref":false},{"file":"assets/audio/e2_08_c3.mp3","label":"Eb Lydian Dominant","from":"skey","ref":false},{"file":"assets/audio/e2_08_c4.mp3","label":"Bb Melodic Minor","from":"skey","ref":true}]},{"original":"assets/audio/e2_01_orig.mp3","source":"Bb Harmonic Minor","target":"F# minor","intended":"F# Harmonic Minor","flip":false,"has_ref":true,"candidates":[{"file":"assets/audio/e2_01_c0.mp3","label":"C# Ionian aug5","from":"rule","ref":false},{"file":"assets/audio/e2_01_c1.mp3","label":"Eb Blues","from":"rule","ref":false},{"file":"assets/audio/e2_01_c2.mp3","label":"F# Dorian Bebop","from":"rule","ref":false},{"file":"assets/audio/e2_01_c3.mp3","label":"Bb Harmonic Minor","from":"skey","ref":true},{"file":"assets/audio/e2_01_c4.mp3","label":"E Whole Half Diminished","from":"skey","ref":false}]},{"original":"assets/audio/e2_10_orig.mp3","source":"Bb Half Whole Diminished","target":"C minor","intended":"C Locrian natural 6","flip":true,"has_ref":false,"candidates":[{"file":"assets/audio/e2_10_c0.mp3","label":"E Super Locrian bb7","from":"rule","ref":false},{"file":"assets/audio/e2_10_c1.mp3","label":"C# Super Locrian bb7","from":"rule","ref":false},{"file":"assets/audio/e2_10_c2.mp3","label":"G Super Locrian bb7","from":"rule","ref":false},{"file":"assets/audio/e2_10_c3.mp3","label":"B Ionian aug5","from":"skey","ref":false},{"file":"assets/audio/e2_10_c4.mp3","label":"A Phrygian Dominant","from":"skey","ref":false}]},{"original":"assets/audio/e2_03_orig.mp3","source":"Bb Mixolydian","target":"E major","intended":"E Mixolydian","flip":false,"has_ref":true,"candidates":[{"file":"assets/audio/e2_03_c0.mp3","label":"D Locrian","from":"rule","ref":false},{"file":"assets/audio/e2_03_c1.mp3","label":"C Aeolian (natural minor)","from":"rule","ref":false},{"file":"assets/audio/e2_03_c2.mp3","label":"Ab Lydian","from":"rule","ref":false},{"file":"assets/audio/e2_03_c3.mp3","label":"G Phrygian","from":"skey","ref":false},{"file":"assets/audio/e2_03_c4.mp3","label":"Bb Mixolydian","from":"skey","ref":true}]},{"original":"assets/audio/e2_00_orig.mp3","source":"Bb Altered","target":"F major","intended":"F Altered","flip":false,"has_ref":true,"candidates":[{"file":"assets/audio/e2_00_c0.mp3","label":"Bb Altered","from":"rule","ref":true},{"file":"assets/audio/e2_00_c1.mp3","label":"B Melodic Minor","from":"rule","ref":false},{"file":"assets/audio/e2_00_c2.mp3","label":"D Lydian Augmented","from":"rule","ref":false},{"file":"assets/audio/e2_00_c3.mp3","label":"Eb Phrygian","from":"skey","ref":false},{"file":"assets/audio/e2_00_c4.mp3","label":"Ab Locrian natural 2","from":"skey","ref":false}]}]};
-const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const TEST = "m2_direction_v1";            // name of this test, part of the storage key and the CSV name
+const CLIPS = ["009dffe84715", "029d5a6b4e57", "0a8d6945fd31", "0c1f6b9b82a1", "167520ff6aba", "172b74436605", "2055d897ec6a", "23523ee8a2d1", "25019d3d98b0", "27ceabc0b4a4", "31cbed44599b", "34c870bc856c", "37513cf04ffa", "3d9287459b7e", "3ec8fc72d84a", "42086e12da40", "44eb9b2e03ff", "4e0c2856a4a2", "5188aad8c5a7", "5c4f2d94ebbb", "5ddd621dc903", "646ae8888ddd", "6bfe8b4ed673", "775de5add88e", "7d08b5c020a4", "832332a6186f", "85b8082b062a", "937aaa6c3caf", "9428000ea4a2", "968ec6a103e9", "982fc06e550e", "99180f89ae79", "9a16251bf6c1", "9d3a968929b7", "9db27512c308", "a49447072f3c", "b45786fc9d1a", "b51894f367c7", "b683e542efb2", "b82d1034eedf", "bed755e83070", "bfd842a5e4cc", "c3412f79117d", "d08591ab9101", "d41451109305", "de4f41c54bd0", "e18230f84531", "e5d0cc57f3df", "e6e6eec95202", "e72f35aee366", "e96d5e2bca58", "ebee4d3b535b", "ec179a900036", "f0b600483018", "f1b1362f81f5", "f22535c3c375", "f370f3e6b7d3", "f7df934f386e", "f9688abfb2d1", "fb01b3e4425f"];          // clip ids; each rater hears all of them in their own shuffled order
+const AUDIO = "assets/audio/";
+document.getElementById("instructions").textContent = "Each clip plays a loop over an accompaniment. Judge only whether the loop fits the accompaniment harmonically. Ignore audio quality: if the sound itself is degraded, tick the separate box instead. Play the clip to the end before answering.";
 
-document.addEventListener("play", e => { document.querySelectorAll("audio").forEach(a => { if (a !== e.target) a.pause(); }); }, true);
+const $ = (id) => document.getElementById(id);
+let rater = null, order = null, answers = [], audio = null, plays = 0, heardFull = false;
 
-let ctx = null, drone = null, droneBtn = null;
-function droneOn(pc, btn) {
-  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-  droneOff();
-  const f = 65.41 * Math.pow(2, pc / 12) * (pc < 5 ? 2 : 1);
-  const g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination);
-  const oscs = [[1, 1], [2, .45], [3, .2], [4, .1]].map(([h, a]) => {
-    const o = ctx.createOscillator(), og = ctx.createGain(); o.frequency.value = f * h; og.gain.value = a;
-    o.connect(og); og.connect(g); o.start(); return o; });
-  g.gain.linearRampToValueAtTime($("vol").value / 100 * 0.18, ctx.currentTime + 0.15);
-  drone = {g, oscs}; droneBtn = btn; btn.classList.add("on");
+// Seeded shuffle so that the same rater code always gets the same order, also after a reload.
+function seedOf(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function shuffled(xs, seed) { const a = xs.slice(), r = rng(seed); for (let i = a.length - 1; i > 0; i--) {
+  const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+
+const key = () => `${TEST}:${rater}`;
+function save() { localStorage.setItem(key(), JSON.stringify(answers)); }
+
+$("go").onclick = () => {
+  const code = $("rater").value.trim();
+  if (!/^[A-Za-z0-9_-]{1,32}$/.test(code)) { $("start-msg").textContent = "Use letters, digits, - or _ only."; return; }
+  rater = code;
+  order = shuffled(CLIPS, seedOf(`${TEST}:${rater}`));
+  answers = JSON.parse(localStorage.getItem(key()) || "[]");
+  $("start").hidden = true; $("dl-row").hidden = false;
+  render();
+};
+
+function setAnswerable(on) { document.querySelectorAll(".answers button").forEach((b) => (b.disabled = !on)); }
+
+function render() {
+  if (audio) { audio.pause(); audio = null; }
+  plays = 0; heardFull = false; setAnswerable(false); $("quality").checked = false; $("elapsed").style.width = "0";
+  $("dl-note").textContent = `${answers.length} of ${order.length} answered, rater ${rater}`;
+  const pos = answers.length;
+  if (pos >= order.length) { $("card").hidden = true; $("done").hidden = false; return; }
+  $("card").hidden = false; $("done").hidden = true;
+  $("progress").textContent = `Clip ${pos + 1} of ${order.length}`;
+  audio = new Audio(AUDIO + order[pos] + ".flac");
+  audio.preload = "auto";
+  audio.ontimeupdate = () => { $("elapsed").style.width = (100 * audio.currentTime / audio.duration) + "%"; };
+  audio.onended = () => { heardFull = true; setAnswerable(true); $("play").disabled = false; };
+  $("play").disabled = false;
 }
-function droneOff() {
-  if (droneBtn) droneBtn.classList.remove("on"); droneBtn = null;
-  if (!drone || !ctx) return;
-  const d = drone; drone = null;
-  d.g.gain.cancelScheduledValues(ctx.currentTime); d.g.gain.setValueAtTime(d.g.gain.value, ctx.currentTime);
-  d.g.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.12); setTimeout(() => d.oscs.forEach(o => o.stop()), 200);
-}
-$("vol").addEventListener("input", () => { if (drone) drone.g.gain.value = $("vol").value / 100 * 0.18; });
-$("droneoff").onclick = droneOff;
 
-ITEMS.p1.forEach((it, n) => {
-  const d = document.createElement("div"); d.className = "item";
-  d.innerHTML = `<div class="head"><b>1-${n + 1}</b><span class="answer">${esc(it.answer)}</span><span class="muted">${esc(it.note)}</span></div>
-    <audio controls loop preload="none" src="${it.file}"></audio>
-    <div class="pitches">${NAMES.map((nm, pc) => `<button data-pc="${pc}" class="${pc === it.tonic ? "tonic" : ""}">${nm}</button>`).join("")}</div>
-    ${it.guess ? `<div class="muted">${esc(it.guess)}</div>` : ""}`;
-  d.querySelectorAll(".pitches button").forEach(b => b.onclick = () => {
-    if (droneBtn === b) droneOff(); else droneOn(Number(b.dataset.pc), b); });
-  $("part1").appendChild(d);
-});
+$("play").onclick = () => {
+  if (!audio) return;
+  plays += 1; $("play").disabled = true;
+  audio.currentTime = 0; audio.play();
+};
 
-ITEMS.p2.forEach((it, n) => {
-  const d = document.createElement("div"); d.className = "item";
-  d.innerHTML = `<div class="head"><b>2-${n + 1}</b><span>Original: <b>${esc(it.source)}</b></span><span>→ target key <b>${esc(it.target)}</b></span>
-      <span>→ should land on <b>${esc(it.intended)}</b></span>${it.flip ? '<span class="tag">major/minor changes</span>' : ""}</div>
-    <div class="cand"><span class="muted">orig</span><audio controls preload="none" src="${it.original}"></audio><span></span></div>
-    ${it.candidates.map((c, k) => `<div class="cand${c.ref ? " ref" : ""}"><b>${"ABCDE"[k]}</b><audio controls preload="none" src="${c.file}"></audio>
-      <span>as if from ${esc(c.label)} <span class="tag">${c.from === "rule" ? "rule estimator" : c.from === "skey" ? "S-KEY" : "rule (top-up)"}</span>
-      ${c.ref ? '<span class="tag ref">reference</span>' : ""}</span></div>`).join("")}
-    ${it.has_ref ? "" : '<div class="muted">The reference (correct) output is not among these five.</div>'}`;
-  $("part2").appendChild(d);
-});
+document.querySelectorAll(".answers button").forEach((b) => { b.onclick = () => {
+  if (!heardFull) return;
+  answers.push({ position: answers.length, clip_id: order[answers.length], answer: b.dataset.a,
+                 quality_flag: $("quality").checked, plays, heard_full: heardFull, answered_at: new Date().toISOString() });
+  save(); render();
+}; });
+
+$("download").onclick = () => {
+  const cols = ["rater", "position", "clip_id", "answer", "quality_flag", "plays", "heard_full", "answered_at"];
+  const lines = [cols.join(",")].concat(answers.map((a) => cols.map((c) => c === "rater" ? rater : a[c]).join(",")));
+  const url = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
+  const link = document.createElement("a"); link.href = url; link.download = `${TEST}_${rater}.csv`; link.click();
+  URL.revokeObjectURL(url);
+};
 </script>
 </body>
 </html>
