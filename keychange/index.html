@@ -15,6 +15,7 @@
   button { font: inherit; padding: 10px 16px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
   button:disabled { opacity: .45; cursor: default; }
   button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  textarea { font: inherit; width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; min-height: 3.2em; }
   input[type=text] { font: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; width: 12rem; }
   .answers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
   .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 12px 0; }
@@ -39,20 +40,24 @@
     <p id="progress"></p>
     <button class="primary" id="play">Play</button>
     <div class="bar"><div id="elapsed"></div></div>
+    <label><input type="checkbox" id="quality"> <span>Audio quality is degraded (artefacts, distortion)</span></label>
+    <p class="muted" style="margin-bottom:4px">Comment on this clip (optional; write it before choosing an answer)</p>
+    <textarea id="comment" maxlength="1000"></textarea>
     <div class="answers">
       <button data-a="accept" disabled>Fits</button>
       <button data-a="unsure" disabled>Unsure</button>
       <button data-a="reject" disabled>Does not fit</button>
     </div>
-    <label><input type="checkbox" id="quality"> <span>Audio quality is degraded (artefacts, distortion)</span></label>
   </div>
 
   <div class="card" id="done" hidden>
-    <p>All clips are finished. Thank you. Please download your answers and send the file to the researcher.</p>
+    <p>All clips are finished. Thank you. Any overall comments (optional) are added to the file:</p>
+    <textarea id="final" maxlength="4000"></textarea>
+    <p>Please download your answers and send the file to the researcher.</p>
   </div>
 
   <p id="dl-row" hidden><button id="download">Download answers (CSV)</button>
-    <span class="muted" id="dl-note"></span></p>
+    <span class="muted" id="dl-note"></span> <button id="switch">Switch rater</button></p>
 
   <footer class="muted">
     <p>Part of <b>keychange</b>, a study of fitting a musical loop to an accompaniment.</p>
@@ -79,23 +84,39 @@ function shuffled(xs, seed) { const a = xs.slice(), r = rng(seed); for (let i = 
   const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 const key = () => `${TEST}:${rater}`;
+const LAST = `${TEST}:last`;      // last rater code, so a reload resumes without typing it again
 function save() { localStorage.setItem(key(), JSON.stringify(answers)); }
+
+function begin(code) {
+  rater = code;
+  localStorage.setItem(LAST, code);
+  order = shuffled(CLIPS, seedOf(`${TEST}:${rater}`));
+  answers = JSON.parse(localStorage.getItem(key()) || "[]");
+  $("final").value = localStorage.getItem(key() + ":final") || "";
+  $("start").hidden = true; $("dl-row").hidden = false;
+  render();
+}
 
 $("go").onclick = () => {
   const code = $("rater").value.trim();
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(code)) { $("start-msg").textContent = "Use letters, digits, - or _ only."; return; }
-  rater = code;
-  order = shuffled(CLIPS, seedOf(`${TEST}:${rater}`));
-  answers = JSON.parse(localStorage.getItem(key()) || "[]");
-  $("start").hidden = true; $("dl-row").hidden = false;
-  render();
+  begin(code);
 };
+
+$("switch").onclick = () => {
+  if (audio) { audio.pause(); audio = null; }
+  localStorage.removeItem(LAST);
+  rater = null; $("rater").value = "";
+  $("card").hidden = true; $("done").hidden = true; $("dl-row").hidden = true; $("start").hidden = false;
+};
+
+$("final").oninput = () => localStorage.setItem(key() + ":final", $("final").value);
 
 function setAnswerable(on) { document.querySelectorAll(".answers button").forEach((b) => (b.disabled = !on)); }
 
 function render() {
   if (audio) { audio.pause(); audio = null; }
-  plays = 0; heardFull = false; setAnswerable(false); $("quality").checked = false; $("elapsed").style.width = "0";
+  plays = 0; heardFull = false; setAnswerable(false); $("quality").checked = false; $("comment").value = ""; $("elapsed").style.width = "0";
   $("dl-note").textContent = `${answers.length} of ${order.length} answered, rater ${rater}`;
   const pos = answers.length;
   if (pos >= order.length) { $("card").hidden = true; $("done").hidden = false; return; }
@@ -117,17 +138,22 @@ $("play").onclick = () => {
 document.querySelectorAll(".answers button").forEach((b) => { b.onclick = () => {
   if (!heardFull) return;
   answers.push({ position: answers.length, clip_id: order[answers.length], answer: b.dataset.a,
-                 quality_flag: $("quality").checked, plays, heard_full: heardFull, answered_at: new Date().toISOString() });
+                 quality_flag: $("quality").checked, comment: $("comment").value.trim(), plays, heard_full: heardFull, answered_at: new Date().toISOString() });
   save(); render();
 }; });
 
 $("download").onclick = () => {
-  const cols = ["rater", "position", "clip_id", "answer", "quality_flag", "plays", "heard_full", "answered_at"];
-  const lines = [cols.join(",")].concat(answers.map((a) => cols.map((c) => c === "rater" ? rater : a[c]).join(",")));
+  // Comments are free text: quote every field so commas, quotes and line breaks survive.
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const cols = ["rater", "position", "clip_id", "answer", "quality_flag", "plays", "heard_full", "answered_at", "comment"];
+  const rows = answers.concat($("final").value.trim() ? [{ position: "overall", comment: $("final").value.trim() }] : []);
+  const lines = [cols.join(",")].concat(rows.map((a) => cols.map((c) => q(c === "rater" ? rater : a[c])).join(",")));
   const url = URL.createObjectURL(new Blob([lines.join("\n") + "\n"], { type: "text/csv" }));
   const link = document.createElement("a"); link.href = url; link.download = `${TEST}_${rater}.csv`; link.click();
   URL.revokeObjectURL(url);
 };
+const last = localStorage.getItem(LAST);
+if (last) begin(last);
 </script>
 </body>
 </html>
